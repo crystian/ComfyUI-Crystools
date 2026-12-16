@@ -49,6 +49,7 @@ class CGPUInfo:
     gpusTemperature = []
 
     def __init__(self):
+        self.utilizationErrors = set()
         if IS_JETSON:
             # Try to import jtop for Jetson devices
             try:
@@ -164,9 +165,13 @@ class CGPUInfo:
                         try:
                             gpuUtilization = self.deviceGetUtilizationRates(deviceHandle)
                         except Exception as e:
-                            logger.error('Could not get GPU utilization. ' + str(e))
-                            logger.error('Monitor of GPU is turning off.')
-                            self.switchGPU = False
+                            if deviceIndex not in self.utilizationErrors:
+                                self.utilizationErrors.add(deviceIndex)
+                                logger.warning(f'Could not get GPU {deviceIndex} utilization. {e}')
+                        else:
+                            if deviceIndex in self.utilizationErrors:
+                                self.utilizationErrors.remove(deviceIndex)
+                                logger.info(f'GPU {deviceIndex} utilization monitoring resumed.')
 
                     if self.switchVRAM and self.gpusVRAM[deviceIndex]:
                         try:
